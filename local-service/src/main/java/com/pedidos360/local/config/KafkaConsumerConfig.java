@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
@@ -22,6 +23,7 @@ import java.util.Map;
  * Configuracion del consumidor Kafka con manejo de errores resiliente y soporte DTO.
  */
 @Configuration
+@EnableKafka
 public class KafkaConsumerConfig {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaConsumerConfig.class);
@@ -35,6 +37,9 @@ public class KafkaConsumerConfig {
     @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
     private String bootstrapServers;
 
+    @Value("${spring.kafka.listener.auto-startup:true}")
+    private boolean autoStartup;
+
     @Bean
     public ConsumerFactory<String, Object> kafkaConsumerFactory() {
         Map<String, Object> props = new HashMap<>();
@@ -44,6 +49,9 @@ public class KafkaConsumerConfig {
         props.put(ErrorHandlingDeserializer.KEY_DESERIALIZER_CLASS, StringDeserializer.class);
         props.put(ErrorHandlingDeserializer.VALUE_DESERIALIZER_CLASS, JsonDeserializer.class);
         props.put(JsonDeserializer.TRUSTED_PACKAGES, "*");
+        props.put(JsonDeserializer.TYPE_MAPPINGS,
+                "cl.duoc.pedidos360.dto.PedidoStreamEventDTO:com.pedidos360.local.dto.PedidoStreamEventDTO,"
+                + "cl.duoc.pedidos360.dto.PedidoAuditDTO:com.pedidos360.local.dto.PedidoAuditDTO");
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         return new DefaultKafkaConsumerFactory<>(props);
     }
@@ -54,6 +62,7 @@ public class KafkaConsumerConfig {
         ConcurrentKafkaListenerContainerFactory<String, Object> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(kafkaConsumerFactory);
+        factory.setAutoStartup(autoStartup);
 
         // Control de reintentos y manejo de errores evitando fallas fatales
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(
